@@ -89,8 +89,21 @@ export class AuthService {
       throw new UnauthorizedException('Invalid OTP');
     }
 
+    const accessSecret = process.env.JWT_ACCESS_SECRET;
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+    if (!accessSecret || !refreshSecret) {
+      throw new InternalServerErrorException('Authentication secrets are not configured');
+    }
+
     const existingUser = await this.prisma.user.findUnique({ where: { phoneNumber: challenge.phoneNumber } });
     const result = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.otpChallenge.updateMany({
+        where: { id: challenge.id, verifiedAt: null, expiresAt: { gt: new Date() } },
+        data: { verifiedAt: new Date() },
+      });
+      if (claimed.count !== 1) {
+        throw new UnauthorizedException('OTP challenge has already been used or expired');
+      }
       const user = await tx.user.upsert({
         where: { phoneNumber: challenge.phoneNumber },
         update: {},
@@ -112,16 +125,10 @@ export class AuthService {
       });
       await tx.otpChallenge.update({
         where: { id: challenge.id },
-        data: { verifiedAt: new Date(), userId: user.id },
+        data: { userId: user.id },
       });
       return { user, device, isNewUser: !existingUser };
     });
-
-    const accessSecret = process.env.JWT_ACCESS_SECRET;
-    const refreshSecret = process.env.JWT_REFRESH_SECRET;
-    if (!accessSecret || !refreshSecret) {
-      throw new InternalServerErrorException('Authentication secrets are not configured');
-    }
 
     const accessToken = await this.jwt.signAsync(
       { sub: result.user.id, deviceId: result.device.id, type: 'access' },
