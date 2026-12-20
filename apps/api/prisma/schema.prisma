@@ -113,6 +113,8 @@ enum AssetKind {
   TRAILER
   VIDEO
   SUBTITLE
+  HLS_MANIFEST
+  DASH_MANIFEST
 }
 
 model Content {
@@ -272,6 +274,7 @@ model SubscriptionPlan {
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")
   subscriptions Subscription[]
+  payments Payment[]
   @@map("subscription_plans")
 }
 
@@ -296,6 +299,7 @@ model Subscription {
 
 model Payment {
   id                String        @id @default(uuid()) @db.Uuid
+  planId            String?       @map("plan_id") @db.Uuid
   userId            String        @map("user_id") @db.Uuid
   amountMinor       Int           @map("amount_minor")
   currency          String        @default("BDT")
@@ -307,6 +311,7 @@ model Payment {
   createdAt         DateTime      @default(now()) @map("created_at")
   updatedAt         DateTime      @updatedAt @map("updated_at")
   user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan              SubscriptionPlan? @relation(fields: [planId], references: [id])
   @@index([provider, providerReference])
   @@index([userId, createdAt])
   @@map("payments")
