@@ -1,0 +1,21 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { useParams } from 'next/navigation';
+const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+export default function WatchPage() {
+  const { slug } = useParams<{ slug: string }>(); const video = useRef<HTMLVideoElement>(null);
+  const [token, setToken] = useState(''); const [profileId, setProfileId] = useState(''); const [contentId, setContentId] = useState(''); const [manifest, setManifest] = useState(''); const [error, setError] = useState(''); const [title, setTitle] = useState('Mayan Player');
+  useEffect(() => { fetch(API + '/catalog/' + encodeURIComponent(slug)).then(r => r.ok ? r.json() : Promise.reject(new Error('Title not found'))).then(x => { setTitle(x.title); setContentId(x.id); }).catch(e => setError(e.message)); }, [slug]);
+  async function play() {
+    setError('');
+    try {
+      const response = await fetch(API + '/playback/sessions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ profileId, contentId }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.message ?? 'Playback could not start'); setManifest(data.manifestUrl);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Playback error'); }
+  }
+  useEffect(() => { let player: { destroy: () => Promise<void> } | undefined; let alive = true;
+    async function attach() { if (!manifest || !video.current) return; try { const shaka = await import('shaka-player'); const instance = new shaka.Player(video.current); player = instance; await instance.load(manifest); if (!alive) await instance.destroy(); } catch (e) { setError(e instanceof Error ? e.message : 'Player failed'); } }
+    void attach(); return () => { alive = false; if (player) void player.destroy(); };
+  }, [manifest]);
+  return <main className="watch-page"><a className="brand" href="/">MAYAN<span>+</span></a><h1>{title}</h1><div className="player"><video ref={video} controls autoPlay playsInline /></div><section className="play-auth"><label>Access token<input value={token} onChange={e => setToken(e.target.value)} placeholder="Paste your Mayan access token" /></label><label>Profile ID<input value={profileId} onChange={e => setProfileId(e.target.value)} placeholder="Your profile UUID" /></label><button onClick={play}>Start secure playback</button></section>{error && <p className="error">{error}</p>}<p className="hint">Playback requires an active account entitlement and a configured secure playback edge.</p></main>;
+}
