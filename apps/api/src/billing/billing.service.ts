@@ -33,9 +33,8 @@ export class BillingService {
       return { paymentId: existing.id, status: existing.status, provider: existing.provider };
     }
     const provider = process.env.PAYMENT_PROVIDER;
-    if (!provider || !process.env.PAYMENT_API_URL || !process.env.PAYMENT_API_KEY) throw new ServiceUnavailableException('Payment gateway is not configured');
-    const payment = await this.prisma.payment.create({ data: { userId, planId, amountMinor: plan.priceMinor, currency: plan.currency, provider, idempotencyKey } });
-    return { paymentId: payment.id, status: payment.status, provider, message: 'Connect the provider-specific checkout adapter to create a hosted checkout session.' };
+    if (!provider) throw new ServiceUnavailableException('Payment gateway is not configured');
+    throw new ServiceUnavailableException('No provider-specific checkout adapter is registered for ' + provider);
   }
   async webhook(input: { paymentId: string; status: 'SUCCEEDED' | 'FAILED'; providerReference: string }, signature: string, rawBody?: Buffer) {
     const secret = process.env.PAYMENT_WEBHOOK_SECRET;
