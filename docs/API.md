@@ -196,11 +196,14 @@ Keep the API under `/api/v1`. Add optional response fields compatibly; use a new
 - `POST /api/v1/admin/media/upload-url` and `/transcode` (ADMIN)
 - `GET /api/v1/admin/media/jobs` (ADMIN)
 - `POST /api/v1/playback/sessions` and `DELETE /api/v1/playback/sessions/:id` (Bearer token)
-- `GET /api/v1/billing/plans`, `POST /api/v1/billing/checkout`, `POST /api/v1/billing/webhook`
+- `GET /api/v1/billing/plans`, `GET /api/v1/billing/me`, `POST /api/v1/billing/checkout`, `POST /api/v1/billing/webhook`
+- `GET /api/v1/admin/plans`, `POST /api/v1/admin/plans`, `PATCH /api/v1/admin/plans/:id` (ADMIN)
+- `POST /api/v1/admin/entitlements`, `DELETE /api/v1/admin/entitlements/:id` (ADMIN)
+- `GET /api/v1/admin/providers`, `POST /api/v1/admin/providers`, `PATCH /api/v1/admin/providers/:id` (ADMIN)
 - `GET /api/v1/health/ready`, `GET /api/v1/metrics`
 
 The catalog routes only return published content. History, My List, playback and admin routes use JWT authentication and enforce account/profile ownership checks. Admin routes additionally require the database-backed ADMIN role. The media upload flow requires configured S3-compatible storage and browser CORS rules.
 
 ## Required production integrations
 
-The API does not include a working SMS vendor, payment provider, DRM license server, media storage/CDN, or licensed streaming-provider credentials. Playback must be implemented only through owned media or provider-authorized APIs. Never scrape Toffee or attempt to bypass its private APIs, DRM, or access controls.
+The API does not include a working SMS vendor, payment checkout adapter, DRM license server or provider credentials. A generic allowlisted HTTPS JSON provider adapter and a signed R2 playback edge are present, but each commercial provider must be configured and tested against its own contract. Checkout deliberately fails closed until a provider-specific payment adapter is registered. The signed edge token is not DRM. Never scrape Toffee or attempt to bypass its private APIs, DRM, or access controls.
