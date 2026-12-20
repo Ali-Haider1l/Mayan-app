@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 
 type ProviderConfig = { baseUrl?: string; apiKeyEnv?: string; allowedHosts?: string[] };
@@ -17,7 +17,7 @@ export class ProviderService {
     if (!provider) throw new ServiceUnavailableException('Licensed provider is not active');
     if (provider.adapterType !== 'HTTP_JSON') throw new ServiceUnavailableException('No adapter registered for this provider type');
     const config = (provider.config ?? {}) as unknown as ProviderConfig;
-    if (!config.baseUrl || !config.apiKeyEnv || !Array.isArray(config.allowedHosts)) throw new ServiceUnavailableException('Provider adapter configuration is incomplete');
+    if (!config.baseUrl || !config.apiKeyEnv || !/^MAYAN_PROVIDER_[A-Z0-9_]+$/.test(config.apiKeyEnv) || !Array.isArray(config.allowedHosts) || !config.allowedHosts.every(host => typeof host === 'string')) throw new ServiceUnavailableException('Provider adapter configuration is incomplete');
     let base: URL;
     try { base = new URL(config.baseUrl); } catch { throw new ServiceUnavailableException('Provider base URL is invalid'); }
     if (base.protocol !== 'https:' || !config.allowedHosts.includes(base.hostname)) throw new ServiceUnavailableException('Provider host is not allowlisted');
@@ -37,7 +37,7 @@ export class ProviderService {
     if (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date()) throw new ServiceUnavailableException('Provider playback response has expired');
     let drm: { enabled: boolean; system?: string; licenseUrl?: string; requestToken?: string } = { enabled: false };
     if (data.drm) {
-      if (typeof data.drm.system !== 'string' || typeof data.drm.licenseUrl !== 'string') throw new ServiceUnavailableException('Provider DRM response is invalid');
+      if (!['WIDEVINE', 'PLAYREADY', 'FAIRPLAY'].includes(String(data.drm.system)) || typeof data.drm.licenseUrl !== 'string') throw new ServiceUnavailableException('Provider DRM response is invalid');
       const license = new URL(data.drm.licenseUrl);
       if (license.protocol !== 'https:' || !config.allowedHosts.includes(license.hostname)) throw new ServiceUnavailableException('DRM license host is not allowlisted');
       drm = { enabled: true, system: data.drm.system, licenseUrl: license.toString(), ...(typeof data.drm.requestToken === 'string' ? { requestToken: data.drm.requestToken } : {}) };
