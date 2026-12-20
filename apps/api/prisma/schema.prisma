@@ -7,7 +7,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {\n  USER\n  ADMIN\n}\n\nenum SubscriptionStatus {\n  PENDING\n  ACTIVE\n  PAST_DUE\n  CANCELED\n  EXPIRED\n}\n\nenum PaymentStatus {\n  PENDING\n  SUCCEEDED\n  FAILED\n  REFUNDED\n}\n\nenum MediaJobStatus {\n  QUEUED\n  PROCESSING\n  SUCCEEDED\n  FAILED\n}\n\nenum UserStatus {
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum MediaJobStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+enum UserStatus {
   ACTIVE
   SUSPENDED
   DELETED
@@ -22,13 +49,17 @@ model User {
   id          String           @id @default(uuid()) @db.Uuid
   phoneNumber String           @unique @map("phone_number")
   countryCode String           @default("BD") @map("country_code")
-  status      UserStatus       @default(ACTIVE)\n  role        UserRole         @default(USER)
+  status      UserStatus       @default(ACTIVE)
+  role        UserRole         @default(USER)
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
   profiles    Profile[]
   devices     Device[]
   otpChallenges OtpChallenge[]
-  refreshSessions RefreshSession[]\n  subscriptions Subscription[]\n  payments Payment[]\n  entitlements Entitlement[]
+  refreshSessions RefreshSession[]
+  subscriptions Subscription[]
+  payments Payment[]
+  entitlements Entitlement[]
 
   @@map("users")
 }
