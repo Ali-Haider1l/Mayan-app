@@ -9,7 +9,7 @@ describe('BillingService webhook verification', () => {
     process.env.PAYMENT_WEBHOOK_SECRET = 'test-secret';
     const prisma = { payment: { findUnique: jest.fn() } } as unknown as PrismaService;
     const service = new BillingService(prisma);
-    await expect(service.webhook({ paymentId: '11111111-1111-4111-8111-111111111111', status: 'SUCCEEDED', providerReference: 'ref-1' }, 'bad-signature')).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.webhook({ paymentId: '11111111-1111-4111-8111-111111111111', status: 'SUCCEEDED', providerReference: 'ref-1' }, 'bad-signature', Buffer.from('{"paymentId":"11111111-1111-4111-8111-111111111111","status":"SUCCEEDED","providerReference":"ref-1"}'))).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.payment.findUnique).not.toHaveBeenCalled();
   });
 });
