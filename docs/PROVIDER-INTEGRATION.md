@@ -59,3 +59,32 @@ export interface PlaybackProviderAdapter {
 - Apple platforms generally require FairPlay and the provider's approved certificate/license workflow.
 
 The current Mayan edge worker validates signed playback access for first-party R2 HLS/DASH files. It does not encrypt media, issue DRM licenses or replace Widevine/PlayReady/FairPlay.
+
+## Generic HTTP adapter currently implemented
+
+The API includes an initial `HTTP_JSON` adapter. Create an admin provider with a non-secret config object like:
+
+```json
+{
+  "baseUrl": "https://provider.example",
+  "apiKeyEnv": "MAYAN_PROVIDER_VENDOR_API_KEY",
+  "allowedHosts": ["provider.example", "cdn.provider.example", "license.provider.example"]
+}
+```
+
+Put the credential only in the API environment/secret manager under the configured environment variable name. The adapter sends a server-to-server POST to `/playback/sessions` with the mapped provider content ID, Mayan user/device/profile identifiers and country code. It expects a response shaped like:
+
+```json
+{
+  "manifestUrl": "https://cdn.provider.example/title/master.m3u8",
+  "format": "HLS",
+  "expiresAt": "2026-12-20T18:00:00Z",
+  "drm": {
+    "system": "WIDEVINE",
+    "licenseUrl": "https://license.provider.example/widevine",
+    "requestToken": "short-lived-session-token"
+  }
+}
+```
+
+The adapter enforces HTTPS and an explicit host allowlist for API, manifest and license URLs. It is a generic contract, not a prebuilt integration with a particular provider. Each provider must confirm its request/response schema, auth method, rights rules and DRM behavior before activation.
