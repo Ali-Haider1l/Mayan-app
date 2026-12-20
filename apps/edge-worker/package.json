@@ -1,0 +1,7 @@
+{
+  "name": "@mayan/playback-edge",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "devDependencies": { "@cloudflare/workers-types": "^4.20261220.0", "typescript": "^5.7.0", "wrangler": "^4.0.0" }
+}
