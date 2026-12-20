@@ -7,7 +7,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserStatus {
+enum UserRole {\n  USER\n  ADMIN\n}\n\nenum SubscriptionStatus {\n  PENDING\n  ACTIVE\n  PAST_DUE\n  CANCELED\n  EXPIRED\n}\n\nenum PaymentStatus {\n  PENDING\n  SUCCEEDED\n  FAILED\n  REFUNDED\n}\n\nenum MediaJobStatus {\n  QUEUED\n  PROCESSING\n  SUCCEEDED\n  FAILED\n}\n\nenum UserStatus {
   ACTIVE
   SUSPENDED
   DELETED
@@ -22,13 +22,13 @@ model User {
   id          String           @id @default(uuid()) @db.Uuid
   phoneNumber String           @unique @map("phone_number")
   countryCode String           @default("BD") @map("country_code")
-  status      UserStatus       @default(ACTIVE)
+  status      UserStatus       @default(ACTIVE)\n  role        UserRole         @default(USER)
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")
   profiles    Profile[]
   devices     Device[]
   otpChallenges OtpChallenge[]
-  refreshSessions RefreshSession[]
+  refreshSessions RefreshSession[]\n  subscriptions Subscription[]\n  payments Payment[]\n  entitlements Entitlement[]
 
   @@map("users")
 }
@@ -258,4 +258,95 @@ model PlaybackSession {
   content     Content  @relation(fields: [contentId], references: [id], onDelete: Cascade)
   @@index([userId, expiresAt])
   @@map("playback_sessions")
+}
+
+model SubscriptionPlan {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique
+  name          String
+  description   String?  @db.Text
+  priceMinor    Int      @map("price_minor")
+  currency      String   @default("BDT")
+  interval      String
+  features      Json?
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  subscriptions Subscription[]
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id                  String             @id @default(uuid()) @db.Uuid
+  userId              String             @map("user_id") @db.Uuid
+  planId              String             @map("plan_id") @db.Uuid
+  status              SubscriptionStatus @default(PENDING)
+  provider            String
+  providerReference   String?            @map("provider_reference")
+  currentPeriodStart  DateTime?          @map("current_period_start")
+  currentPeriodEnd    DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd   Boolean            @default(false) @map("cancel_at_period_end")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                SubscriptionPlan   @relation(fields: [planId], references: [id])
+  @@index([userId, status])
+  @@index([provider, providerReference])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @map("user_id") @db.Uuid
+  amountMinor       Int           @map("amount_minor")
+  currency          String        @default("BDT")
+  provider          String
+  providerReference String?       @map("provider_reference")
+  idempotencyKey    String        @unique @map("idempotency_key")
+  status            PaymentStatus @default(PENDING)
+  rawStatus         String?       @map("raw_status")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([provider, providerReference])
+  @@index([userId, createdAt])
+  @@map("payments")
+}
+
+model Entitlement {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  contentId   String?  @map("content_id") @db.Uuid
+  feature     String   @default("STREAM")
+  startsAt    DateTime @default(now()) @map("starts_at")
+  expiresAt   DateTime? @map("expires_at")
+  source      String
+  revokedAt   DateTime? @map("revoked_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, contentId, feature, expiresAt])
+  @@map("entitlements")
+}
+
+model MediaJob {
+  id          String         @id @default(uuid()) @db.Uuid
+  contentId   String         @map("content_id") @db.Uuid
+  sourceKey   String         @map("source_key")
+  status      MediaJobStatus @default(QUEUED)
+  attempts    Int            @default(0)
+  error       String?        @db.Text
+  outputKey   String?        @map("output_key")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  @@index([status, createdAt])
+  @@map("media_jobs")
+}
+
+model ContentProvider {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  name        String
+  adapterType String   @map("adapter_type")
+  isActive    Boolean  @default(false) @map("is_active")
+  config      Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+  @@map("content_providers")
 }
