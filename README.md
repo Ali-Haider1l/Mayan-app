@@ -14,7 +14,7 @@ Mayan is a multi-platform OTT foundation for Web, Android and Android TV. It is 
 
 ## Current implementation
 
-- OTP request/verify foundation with hashed OTP challenges; the SMS sender remains unconfigured.
+- OTP request/verify foundation with hashed OTP challenges, rotating refresh tokens and logout; the SMS sender remains unconfigured.
 - JWT access-token guard checks the active device and current database user role.
 - Admin CMS create, edit, publish, unpublish and delete content.
 - Presigned S3-compatible video upload, BullMQ transcode queue, FFmpeg HLS/DASH output and media job status.
