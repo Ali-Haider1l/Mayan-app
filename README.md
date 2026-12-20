@@ -1,66 +1,65 @@
 # Mayan Streaming Platform
 
-A multi-platform OTT streaming platform for Web, Android, and Android TV.
+Mayan is a multi-platform OTT foundation for Web, Android and Android TV. It is designed for content the operator owns or is licensed to distribute.
 
-## Product decisions
+## Workspace
 
-- Clients: responsive Web, Android, Android TV
-- Backend: NestJS modular API
-- Data: PostgreSQL + Redis
-- Playback: Shaka Player with HLS/DASH support
-- Video pipeline: FFmpeg workers, object storage, CDN
-- Content sources: owner-uploaded media and authorized/licensed providers
+- `apps/api`: NestJS API, PostgreSQL/Prisma, authentication, catalog, CMS, playback and billing foundations.
+- `apps/web`: Next.js catalogue, watch and Admin Content Studio.
+- `apps/mobile`: native Android Compose client with Media3 playback.
+- `apps/tv`: Android TV Compose client with D-pad-friendly catalogue navigation and Media3 playback.
+- `apps/worker`: BullMQ media worker using FFmpeg for HLS and DASH packaging.
+- `apps/edge-worker`: Cloudflare Worker that verifies short-lived playback JWTs and proxies private R2 media.
+- `docs`: architecture, API, deployment and integration notes.
 
-## Repository status
+## Current implementation
 
-This repository is being initialized. The first milestone establishes the architecture and API contracts before implementing runtime services.
+- OTP request/verify foundation with hashed OTP challenges; the SMS sender remains unconfigured.
+- JWT access-token guard checks the active device and current database user role.
+- Admin CMS create, edit, publish, unpublish and delete content.
+- Presigned S3-compatible video upload, BullMQ transcode queue, FFmpeg HLS/DASH output and media job status.
+- Catalog, rails, search, authenticated watch history and My List APIs.
+- Subscription plan/payment/entitlement data model and signed webhook verification foundation.
+- Playback entitlement checks, five-minute playback JWT and Cloudflare R2 edge verification.
+- Prometheus metrics endpoint, readiness endpoint, Docker Compose and CI jobs for API, web, worker/edge and Android builds.
 
-## Planned workspace
+## Important integration status
 
-```text
-apps/
-  web/       Next.js web client
-  mobile/    Expo Android client
-  tv/        Android TV client
-  api/       NestJS backend
-  worker/    FFmpeg processing worker
-  admin/     Admin CMS
-packages/
-  contracts/ Shared API schemas and types
-  player/    Shared playback contracts and utilities
-  ui/        Shared design system
-docs/
-  ARCHITECTURE.md
-  API.md
-  DELIVERY-ROADMAP.md
-```
+This repository is **not yet a production-ready OTT service**. External integrations still need real configuration and provider-specific implementation:
 
-## Core capabilities
+- SMS: connect a real SMS provider to the existing `SMS_SENDER` interface.
+- Storage: configure an S3-compatible bucket and its CORS rules.
+- Playback: deploy the edge Worker and bind it to the same R2 bucket and playback token secret.
+- DRM: no Widevine, PlayReady or FairPlay license server/DRM packaging adapter is connected yet. The edge JWT is access control, not DRM.
+- Licensed providers: no provider-specific adapters or provider credentials are connected.
+- Payments: checkout requires a provider-specific adapter; the current webhook foundation is not a complete payment gateway.
+- Android login UX, full profile management, TV-specific polish and app signing/distribution remain.
+- Production database migrations, backups, secrets management, alerting and deployment hosting must be configured before launch.
 
-- Mobile OTP authentication and profile management
-- Home rails, search, movies, series, seasons, episodes, and live channels
-- Authorized playback sessions for HLS and DASH
-- Subtitle and audio-track selection
-- Watch history, continue watching, and My List
-- Subscription and entitlement checks
-- Admin content management and video processing
-- Provider integrations for licensed content
+Do not use this system to scrape Toffee or bypass private APIs, DRM or licensing controls.
 
-## Security principles
+## Local development
 
-- Never expose provider credentials, storage secrets, or DRM secrets to clients.
-- Verify playback entitlement on the server before issuing short-lived playback access.
-- Use signed media URLs and provider-approved playback integrations.
-- Store only OTP hashes and enforce expiry, attempt limits, and rate limits.
-- Verify payment webhooks and make webhook processing idempotent.
-- Respect each content provider's licensing, territory, device, and concurrency rules.
+1. Install Node.js 22, pnpm 10, Docker and Android Studio/SDK if building Android clients.
+2. Copy `.env.example` to `.env` and replace all placeholder secrets.
+3. Configure storage variables and create the R2/S3 bucket before trying media upload.
+4. Run `docker compose up --build` for the local development stack.
+5. Open the web app at `http://localhost:3000`, API at `http://localhost:3001/api/v1/health`, Prometheus at `http://localhost:9090`, Grafana at `http://localhost:3002`.
+
+The local Compose API uses `prisma db push` for convenience. Do not use that startup command for production. Generate and review a Prisma migration, then deploy with `prisma migrate deploy`.
+
+## Android builds
+
+From `apps/mobile` run `gradle assembleDebug`. From `apps/tv` run `gradle assembleDebug`. Production builds require release signing configuration and HTTPS API/storage endpoints.
+
+## Admin bootstrap
+
+Set `ADMIN_PHONE_NUMBER` and `ADMIN_COUNTRY_CODE` in the API environment, then run the Prisma seed command once to grant the ADMIN role to that account. OTP delivery must be configured before the account can sign in.
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [API contract](docs/API.md)
+- [API contract and implemented routes](docs/API.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Licensed provider integration](docs/PROVIDER-INTEGRATION.md)
 - [Delivery roadmap](docs/DELIVERY-ROADMAP.md)
-
-## Status
-
-Architecture, identity foundation, catalog read APIs, home rails, search, watch history, and My List foundations are committed. This is not yet a production-ready streaming service: SMS delivery, authenticated authorization guards, admin CMS, playback provider adapters, DRM, payment, object storage/CDN, Redis-backed rate limiting, client applications, and deployment credentials remain to be integrated. Do not expose the current history/My List endpoints publicly until ownership checks and JWT guards are added.
