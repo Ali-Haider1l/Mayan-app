@@ -177,19 +177,29 @@ Payment provider webhooks are server-to-server endpoints under `/webhooks/paymen
 Keep the API under `/api/v1`. Add optional response fields compatibly; use a new version for breaking changes. Publish an OpenAPI specification and generate clients from it.
 
 
-## Implemented catalog endpoints
+## Implemented routes in the current repository
 
 - `GET /api/v1/catalog?type=MOVIE&category=drama&limit=24`
 - `GET /api/v1/catalog/:slug`
 - `GET /api/v1/rails?platform=web`
 - `GET /api/v1/search?q=keyword&limit=20`
-- `GET /api/v1/history?userId=...&profileId=...`
-- `POST /api/v1/history`
-- `GET /api/v1/my-list?profileId=...`
-- `POST /api/v1/my-list`
-- `DELETE /api/v1/my-list/:contentId?profileId=...`
+- `GET /api/v1/history?profileId=...` (Bearer token required)
+- `POST /api/v1/history` (Bearer token required; user ID comes from token)
+- `GET /api/v1/my-list?profileId=...` (Bearer token required)
+- `POST /api/v1/my-list` (Bearer token required; user ID comes from token)
+- `DELETE /api/v1/my-list/:contentId?profileId=...` (Bearer token required)
+- `GET /api/v1/admin/content` (ADMIN)
+- `POST /api/v1/admin/content` (ADMIN)
+- `PATCH /api/v1/admin/content/:id` (ADMIN)
+- `POST /api/v1/admin/content/:id/publish` and `/unpublish` (ADMIN)
+- `DELETE /api/v1/admin/content/:id` (ADMIN)
+- `POST /api/v1/admin/media/upload-url` and `/transcode` (ADMIN)
+- `GET /api/v1/admin/media/jobs` (ADMIN)
+- `POST /api/v1/playback/sessions` and `DELETE /api/v1/playback/sessions/:id` (Bearer token)
+- `GET /api/v1/billing/plans`, `POST /api/v1/billing/checkout`, `POST /api/v1/billing/webhook`
+- `GET /api/v1/health/ready`, `GET /api/v1/metrics`
 
-The catalog routes only return published content. The current history and My List routes are foundation endpoints and are **not safe for public production exposure** until JWT authentication and profile/user ownership authorization are enforced. Never treat client-supplied user IDs as trusted identity.
+The catalog routes only return published content. History, My List, playback and admin routes use JWT authentication and enforce account/profile ownership checks. Admin routes additionally require the database-backed ADMIN role. The media upload flow requires configured S3-compatible storage and browser CORS rules.
 
 ## Required production integrations
 
