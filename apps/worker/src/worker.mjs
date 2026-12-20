@@ -1,4 +1,4 @@
-import Redis from 'ioredis';
+import { Worker } from 'bullmq';
 import { PrismaClient, MediaJobStatus, ContentStatus, AssetKind } from '@prisma/client';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { spawn } from 'node:child_process';
@@ -6,7 +6,8 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 
-const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
+const redisUrl = new URL(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379');
+const connection = { host: redisUrl.hostname, port: Number(redisUrl.port || 6379), username: redisUrl.username || undefined, password: redisUrl.password || undefined, db: redisUrl.pathname.length > 1 ? Number(redisUrl.pathname.slice(1)) : 0, ...(redisUrl.protocol === 'rediss:' ? { tls: {} } : {}) };
 const prisma = new PrismaClient();
 const bucket = process.env.MEDIA_BUCKET;
 if (!bucket) throw new Error('MEDIA_BUCKET is required');
@@ -80,10 +81,9 @@ async function processJob(payload) {
   }
 }
 
-console.log('Mayan media worker started; waiting for jobs');
-while (true) {
-  const item = await redis.brpop('mayan:media:jobs', 0);
-  if (!item?.[1]) continue;
-  try { await processJob(JSON.parse(item[1])); }
-  catch (error) { console.error('Unhandled media worker error', error); }
-}
+
+console.log('Mayan media worker started; waiting for BullMQ jobs');
+const worker = new Worker('mayan-media-transcode', async job => processJob(job.data), { connection, concurrency: Number(process.env.MEDIA_WORKER_CONCURRENCY ?? 2) });
+worker.on('failed', (job, error) => console.error('Media job failed', job?.id, error));
+process.on('SIGTERM', async () => { await worker.close(); await prisma.$disconnect(); process.exit(0); });
+process.on('SIGINT', async () => { await worker.close(); await prisma.$disconnect(); process.exit(0); });
