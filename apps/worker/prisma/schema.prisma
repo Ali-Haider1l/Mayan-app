@@ -154,6 +154,9 @@ model Content {
   slug          String            @unique
   description   String?           @db.Text
   type          ContentType
+  providerId    String?           @map("provider_id") @db.Uuid
+  providerContentId String?       @map("provider_content_id")
+  provider      ContentProvider?  @relation(fields: [providerId], references: [id])
   status        ContentStatus     @default(DRAFT)
   releaseYear   Int?              @map("release_year")
   durationSeconds Int?            @map("duration_seconds")
@@ -171,6 +174,7 @@ model Content {
   listItems     MyListItem[]
   playbackSessions PlaybackSession[]
   @@index([status, type, publishedAt])
+  @@index([providerId, providerContentId])
   @@map("content")
 }
 
@@ -384,5 +388,6 @@ model ContentProvider {
   isActive    Boolean  @default(false) @map("is_active")
   config      Json?
   createdAt   DateTime @default(now()) @map("created_at")
+  contents    Content[]
   @@map("content_providers")
 }
