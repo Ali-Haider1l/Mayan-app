@@ -63,4 +63,4 @@ docs/
 
 ## Status
 
-Architecture foundation and initial identity/database modules are in progress. The SMS provider is intentionally unconfigured, so OTP delivery will return a service-unavailable response until a real provider is connected. No production playback provider, payment gateway, DRM license service, or cloud storage account has been configured yet.
+Architecture, identity foundation, catalog read APIs, home rails, search, watch history, and My List foundations are committed. This is not yet a production-ready streaming service: SMS delivery, authenticated authorization guards, admin CMS, playback provider adapters, DRM, payment, object storage/CDN, Redis-backed rate limiting, client applications, and deployment credentials remain to be integrated. Do not expose the current history/My List endpoints publicly until ownership checks and JWT guards are added.
