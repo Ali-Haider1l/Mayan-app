@@ -63,4 +63,4 @@ docs/
 
 ## Status
 
-Architecture foundation in progress. No production playback provider, payment gateway, SMS provider, DRM license service, or cloud storage account has been configured yet.
+Architecture foundation and initial identity/database modules are in progress. The SMS provider is intentionally unconfigured, so OTP delivery will return a service-unavailable response until a real provider is connected. No production playback provider, payment gateway, DRM license service, or cloud storage account has been configured yet.
