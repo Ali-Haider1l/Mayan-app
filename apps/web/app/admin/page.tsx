@@ -1,0 +1,12 @@
+'use client';
+import { useState } from 'react';
+const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+type Item = { id: string; title: string; slug: string; status: string; type: string };
+export default function AdminPage() {
+ const [token,setToken]=useState(''); const [items,setItems]=useState<Item[]>([]); const [title,setTitle]=useState(''); const [slug,setSlug]=useState(''); const [type,setType]=useState('MOVIE'); const [message,setMessage]=useState('');
+ async function request(path:string,method='GET',body?:unknown){const r=await fetch(API+path,{method,headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.message??'Request failed');return d;}
+ async function refresh(){try{setItems(await request('/admin/content'));setMessage('Catalogue refreshed');}catch(e){setMessage(e instanceof Error?e.message:'Request failed');}}
+ async function create(){try{await request('/admin/content','POST',{title,slug,type});setTitle('');setSlug('');await refresh();}catch(e){setMessage(e instanceof Error?e.message:'Create failed');}}
+ async function action(id:string,verb:'publish'|'unpublish'|'delete'){try{await request('/admin/content/'+id+(verb==='delete'?'':'/'+verb),verb==='delete'?'DELETE':'POST');await refresh();}catch(e){setMessage(e instanceof Error?e.message:'Action failed');}}
+ return <main className="admin"><a className="brand" href="/">MAYAN<span>+</span></a><h1>Content Studio</h1><p>Administrator access only. Your token stays in this browser tab.</p><label>Admin access token<input value={token} onChange={e=>setToken(e.target.value)} type="password" /></label><button onClick={refresh}>Load content</button><div className="admin-form"><h2>Add a title</h2><label>Title<input value={title} onChange={e=>setTitle(e.target.value)} /></label><label>Slug<input value={slug} onChange={e=>setSlug(e.target.value)} /></label><label>Type<select value={type} onChange={e=>setType(e.target.value)}><option>MOVIE</option><option>SERIES</option><option>LIVE</option></select></label><button onClick={create}>Create draft</button></div><p>{message}</p><div className="admin-list">{items.map(item=><article key={item.id}><div><b>{item.title}</b><small>{item.slug} · {item.status}</small></div><button onClick={()=>action(item.id,'publish')}>Publish</button><button onClick={()=>action(item.id,'unpublish')}>Draft</button><button className="danger" onClick={()=>action(item.id,'delete')}>Delete</button></article>)}</div></main>;
+}
