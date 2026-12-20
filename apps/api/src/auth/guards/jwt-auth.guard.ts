@@ -2,7 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../database/prisma.service';
 
-export interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest {\n  headers: Record<string, string | undefined>;\n  ip?: string;\n  path?: string;
   user: { id: string; role: 'USER' | 'ADMIN'; deviceId: string };
 }
 
