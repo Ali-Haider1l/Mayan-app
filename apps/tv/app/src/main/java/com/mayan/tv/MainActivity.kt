@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
 fun MayanTvApp() {
     var api by remember { mutableStateOf("https://api.example.com/api/v1") }
     var token by remember { mutableStateOf("") }
+    var refreshToken by remember { mutableStateOf("") }
     var profileId by remember { mutableStateOf("") }
     var titles by remember { mutableStateOf(listOf<TitleItem>()) }
     var selected by remember { mutableStateOf<TitleItem?>(null) }
@@ -50,9 +51,11 @@ fun MayanTvApp() {
             Text("MAYAN+", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFF2C45A))
             OutlinedTextField(api, { api = it }, label = { Text("API base URL") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(token, { token = it }, label = { Text("Access token") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(refreshToken, { refreshToken = it }, label = { Text("Refresh token") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(profileId, { profileId = it }, label = { Text("Profile UUID") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = !loading, onClick = { scope.launch { loading = true; try { titles = loadTitles(api); status = "Loaded " + titles.size + " titles"; } catch (e: Exception) { status = e.message ?: "Catalogue failed"; } finally { loading = false } } }) { Text("Load catalogue") }
+                Button(onClick = { scope.launch { try { val pair = refreshAccessToken(api, refreshToken); token = pair.first; refreshToken = pair.second; status = "Access token refreshed"; } catch (e: Exception) { status = e.message ?: "Refresh failed" } } }) { Text("Refresh token") }
                 selected?.let { Button(onClick = { scope.launch { try { manifest = createPlayback(api, token, profileId, it.id); status = "Secure playback session created"; } catch (e: Exception) { status = e.message ?: "Playback failed" } } }) { Text("Play selected") } }
             }
             Text(status, color = Color.LightGray, modifier = Modifier.padding(vertical = 8.dp))
@@ -97,5 +100,20 @@ suspend fun createPlayback(api: String, token: String, profileId: String, conten
     try { OutputStreamWriter(connection.outputStream).use { it.write(JSONObject().put("profileId", profileId).put("contentId", contentId).toString()) }; val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream; val result = JSONObject(stream.bufferedReader().readText()); if (connection.responseCode !in 200..299) error(result.optString("message", "Playback request failed")); val drm = result.optJSONObject("drm")
         val enabled = drm?.optBoolean("enabled") == true
         PlaybackInfo(result.getString("manifestUrl"), if (enabled) drm?.optString("system") else null, if (enabled) drm?.optString("licenseUrl") else null, if (enabled) drm?.optString("requestToken") else null)
+    } finally { connection.disconnect() }
+}
+
+
+suspend fun refreshAccessToken(api: String, refreshToken: String): Pair<String, String> = withContext(Dispatchers.IO) {
+    require(refreshToken.isNotBlank()) { "Refresh token is required" }
+    val connection = URL(api.trimEnd('/') + "/auth/token/refresh").openConnection() as HttpURLConnection
+    connection.requestMethod = "POST"; connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json")
+    connection.connectTimeout = 10000; connection.readTimeout = 15000
+    try {
+        OutputStreamWriter(connection.outputStream).use { it.write(JSONObject().put("refreshToken", refreshToken).toString()) }
+        val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+        val result = JSONObject(stream.bufferedReader().readText())
+        if (connection.responseCode !in 200..299) error(result.optString("message", "Refresh failed"))
+        Pair(result.getString("accessToken"), result.getString("refreshToken"))
     } finally { connection.disconnect() }
 }
