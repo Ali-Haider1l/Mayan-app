@@ -30,6 +30,7 @@ export class MediaService implements OnModuleDestroy {
     const uploadUrl = await getSignedUrl(this.s3, command, { expiresIn: 600 });
     return { uploadUrl, objectKey: key, expiresInSeconds: 600, method: 'PUT' };
   }
+  listJobs() { return this.prisma.mediaJob.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }); }
   async enqueueTranscode(contentId: string, sourceKey: string) {
     if (!sourceKey.startsWith('source/' + contentId + '/')) throw new ServiceUnavailableException('Source object does not belong to this content');
     const job = await this.prisma.mediaJob.create({ data: { contentId, sourceKey } });
