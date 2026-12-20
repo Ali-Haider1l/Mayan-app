@@ -9,6 +9,6 @@ export class BillingController {
   constructor(private readonly billing: BillingService) {}
   @Get('plans') plans() { return this.billing.listPlans(); }
   @Get('me') @UseGuards(JwtAuthGuard) me(@Req() req: AuthenticatedRequest) { return this.billing.mySubscription(req.user.id); }
-  @Post('checkout') @UseGuards(JwtAuthGuard) checkout(@Req() req: AuthenticatedRequest, @Body() body: CheckoutDto) { return this.billing.checkout(req.user.id, body.planId, body.idempotencyKey); }
+  @Post('checkout') @UseGuards(JwtAuthGuard, RedisRateLimitGuard) checkout(@Req() req: AuthenticatedRequest, @Body() body: CheckoutDto) { return this.billing.checkout(req.user.id, body.planId, body.idempotencyKey); }
   @Post('webhook') webhook(@Body() body: WebhookDto, @Headers('x-mayan-signature') signature: string) { return this.billing.webhook(body, signature); }
 }
