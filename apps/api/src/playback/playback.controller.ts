@@ -4,7 +4,7 @@ import { AuthenticatedRequest, JwtAuthGuard } from '../auth/guards/jwt-auth.guar
 import { PlaybackService } from './playback.service';
 class CreatePlaybackDto { @IsUUID() profileId!: string; @IsUUID() contentId!: string; }
 @Controller('playback')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RedisRateLimitGuard)
 export class PlaybackController {
   constructor(private readonly playback: PlaybackService) {}
   @Post('sessions') create(@Req() req: AuthenticatedRequest, @Body() body: CreatePlaybackDto) { return this.playback.createSession(req.user.id, req.user.deviceId, body); }
