@@ -20,7 +20,7 @@ Mayan is a multi-platform OTT foundation for Web, Android and Android TV. It is 
 - Presigned S3-compatible video upload, BullMQ transcode queue, FFmpeg HLS/DASH output and media job status.
 - Catalog, rails, search, authenticated watch history and My List APIs.
 - Subscription plan/payment/entitlement data model and signed webhook verification foundation.
-- Playback entitlement checks, five-minute playback JWT and Cloudflare R2 edge verification.
+- Playback entitlement checks, four-hour playback JWT and Cloudflare R2 edge verification.
 - Prometheus metrics endpoint, readiness endpoint, Docker Compose and CI jobs for API, web, worker/edge and Android builds.
 
 ## Important integration status
