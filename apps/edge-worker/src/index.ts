@@ -43,11 +43,11 @@ export default {
     if (key.endsWith('.m3u8') || key.endsWith('.mpd')) {
       const text = await object.text();
       const rewrite = (path: string) => { const target = new URL(path, request.url); target.searchParams.set('token', token); return target.pathname + target.search; };
-      let output = text.split('\\n').map(line => {
+      let output = text.split('\n').map(line => {
         const trimmed = line.trim();
         if (!trimmed || trimmed.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_match, path: string) => 'URI="' + rewrite(path) + '"');
         return rewrite(trimmed);
-      }).join('\\n');
+      }).join('\n');
       if (key.endsWith('.mpd')) output = output.replace(/(media|initialization)="([^"]+)"/g, (_match, attribute: string, path: string) => attribute + '="' + rewrite(path) + '"');
       return new Response(request.method === 'HEAD' ? null : output, { status: 200, headers });
     }
