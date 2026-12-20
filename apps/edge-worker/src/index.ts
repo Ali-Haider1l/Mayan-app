@@ -21,7 +21,7 @@ async function verifyToken(token: string, secret: string): Promise<Claims | null
   } catch { return null; }
 }
 
-function cors(origin: string) { return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges', 'Vary': 'Origin' }; }
+function cors(origin: string): Record<string, string> { return { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Allow-Headers': 'Range, Content-Type', 'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges', 'Vary': 'Origin' }; }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -32,7 +32,7 @@ export default {
     const token = url.searchParams.get('token') ?? '';
     const claims = await verifyToken(token, env.PLAYBACK_TOKEN_SECRET);
     if (!claims) return new Response('Unauthorized', { status: 401, headers });
-    const key = decodeURIComponent(url.pathname.replace(/^\\//, ''));
+    const key = decodeURIComponent(url.pathname.slice(1));
     if (!key.startsWith('packaged/' + claims.contentId + '/') || key.split('/').some(part => part === '..')) return new Response('Forbidden', { status: 403, headers });
     const object = await env.MEDIA_BUCKET.get(key, request.headers.has('range') ? { range: request.headers } : undefined);
     if (!object) return new Response('Not found', { status: 404, headers });
