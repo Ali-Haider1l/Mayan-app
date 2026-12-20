@@ -14,7 +14,7 @@ export default function WatchPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Playback error'); }
   }
   useEffect(() => { let player: { destroy: () => Promise<void> } | undefined; let alive = true;
-    async function attach() { if (!manifest || !video.current) return; try { const shaka = await import('shaka-player'); const instance = new shaka.Player(video.current); player = instance; await instance.load(manifest); if (!alive) await instance.destroy(); } catch (e) { setError(e instanceof Error ? e.message : 'Player failed'); } }
+    async function attach() { if (!manifest || !video.current) return; try { const shakaModule = await import('shaka-player'); const shaka = shakaModule.default; const instance = new shaka.Player(video.current); player = instance; await instance.load(manifest); if (!alive) await instance.destroy(); } catch (e) { setError(e instanceof Error ? e.message : 'Player failed'); } }
     void attach(); return () => { alive = false; if (player) void player.destroy(); };
   }, [manifest]);
   return <main className="watch-page"><a className="brand" href="/">MAYAN<span>+</span></a><h1>{title}</h1><div className="player"><video ref={video} controls autoPlay playsInline /></div><section className="play-auth"><label>Access token<input value={token} onChange={e => setToken(e.target.value)} placeholder="Paste your Mayan access token" /></label><label>Profile ID<input value={profileId} onChange={e => setProfileId(e.target.value)} placeholder="Your profile UUID" /></label><button onClick={play}>Start secure playback</button></section>{error && <p className="error">{error}</p>}<p className="hint">Playback requires an active account entitlement and a configured secure playback edge.</p></main>;
