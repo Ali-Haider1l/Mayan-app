@@ -76,6 +76,7 @@ async function processJob(payload) {
     await prisma.mediaJob.update({ where: { id: jobId }, data: { status: MediaJobStatus.FAILED, error: message.slice(0, 8000) } });
     await prisma.content.update({ where: { id: contentId }, data: { status: ContentStatus.DRAFT } }).catch(() => undefined);
     console.error('Media job failed', jobId, message);
+    throw error;
   } finally {
     await rm(root, { recursive: true, force: true });
   }
