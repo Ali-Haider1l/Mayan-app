@@ -156,4 +156,55 @@ export class AuthService {
       expiresInSeconds: 900,
     };
   }
+
+  async refreshSession(refreshToken: string) {
+    const secret = process.env.JWT_REFRESH_SECRET;
+    const accessSecret = process.env.JWT_ACCESS_SECRET;
+    if (!secret || !accessSecret) throw new InternalServerErrorException('Authentication secrets are not configured');
+    let payload: { sub: string; deviceId: string; type: string };
+    try { payload = await this.jwt.verifyAsync(refreshToken, { secret }); }
+    catch { throw new UnauthorizedException('Refresh token is invalid or expired'); }
+    if (payload.type !== 'refresh' || !payload.sub || !payload.deviceId) throw new UnauthorizedException('Refresh token is invalid');
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    const session = await this.prisma.refreshSession.findUnique({ where: { tokenHash } });
+    if (!session || session.userId !== payload.sub || session.revokedAt || session.expiresAt <= new Date()) throw new UnauthorizedException('Refresh session is revoked or expired');
+    const [user, device] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: payload.sub } }),
+      this.prisma.device.findFirst({ where: { id: payload.deviceId, userId: payload.sub, revokedAt: null } }),
+    ]);
+    if (!user || user.status !== 'ACTIVE' || !device) throw new UnauthorizedException('Account or device is not active');
+    const nextAccess = await this.jwt.signAsync({ sub: user.id, deviceId: device.id, type: 'access' }, { secret: accessSecret, expiresIn: '15m' });
+    const nextRefresh = await this.jwt.signAsync({ sub: user.id, deviceId: device.id, type: 'refresh' }, { secret, expiresIn: '30d' });
+    const now = new Date();
+    await this.prisma.$transaction(async tx => {
+      const claimed = await tx.refreshSession.updateMany({ where: { id: session.id, revokedAt: null, expiresAt: { gt: now } }, data: { revokedAt: now } });
+      if (claimed.count !== 1) throw new UnauthorizedException('Refresh token has already been used');
+      await tx.refreshSession.create({ data: { userId: user.id, tokenHash: createHash('sha256').update(nextRefresh).digest('hex'), expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) } });
+      await tx.device.update({ where: { id: device.id }, data: { lastSeenAt: now } });
+    });
+    return { accessToken: nextAccess, refreshToken: nextRefresh, tokenType: 'Bearer', expiresInSeconds: 900 };
+  }
+
+  async logout(refreshToken: string) {
+    const secret = process.env.JWT_REFRESH_SECRET;
+    if (!secret) throw new InternalServerErrorException('Authentication secrets are not configured');
+    try {
+      const payload = await this.jwt.verifyAsync<{ sub: string; type: string }>(refreshToken, { secret });
+      if (payload.type === 'refresh' && payload.sub) {
+        const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+        await this.prisma.refreshSession.updateMany({ where: { tokenHash, userId: payload.sub, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
+    } catch { /* logout is idempotent for invalid or expired tokens */ }
+    return { success: true };
+  }
+
+  async logoutAll(userId: string) {
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+      this.prisma.device.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
+    ]);
+    return { success: true };
+  }
+
 }
