@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Inject,
   TooManyRequestsException,
   UnauthorizedException,
   InternalServerErrorException,
@@ -18,7 +19,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
-    private readonly sms: SmsSender,
+    @Inject('SMS_SENDER') private readonly sms: SmsSender,
   ) {}
 
   hashOtp(code: string, salt: string): string {
@@ -45,6 +46,7 @@ export class AuthService {
     const challenge = await this.prisma.otpChallenge.create({
       data: {
         phoneNumber,
+        countryCode,
         codeHash: `${salt}:${this.hashOtp(code, salt)}`,
         expiresAt: new Date(Date.now() + OTP_TTL_MS),
       },
@@ -87,13 +89,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid OTP');
     }
 
+    const existingUser = await this.prisma.user.findUnique({ where: { phoneNumber: challenge.phoneNumber } });
     const result = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.upsert({
         where: { phoneNumber: challenge.phoneNumber },
         update: {},
         create: {
           phoneNumber: challenge.phoneNumber,
-          countryCode: 'BD',
+          countryCode: challenge.countryCode,
           profiles: { create: { name: 'Mayan User', isDefault: true } },
         },
       });
@@ -111,7 +114,7 @@ export class AuthService {
         where: { id: challenge.id },
         data: { verifiedAt: new Date(), userId: user.id },
       });
-      return { user, device };
+      return { user, device, isNewUser: !existingUser };
     });
 
     const accessSecret = process.env.JWT_ACCESS_SECRET;
@@ -137,7 +140,7 @@ export class AuthService {
     });
 
     return {
-      isNewUser: result.user.createdAt.getTime() > Date.now() - 10_000,
+      isNewUser: result.isNewUser,
       user: { id: result.user.id, phoneNumber: result.user.phoneNumber },
       deviceId: result.device.id,
       accessToken,
