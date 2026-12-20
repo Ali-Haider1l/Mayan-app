@@ -175,3 +175,22 @@ Payment provider webhooks are server-to-server endpoints under `/webhooks/paymen
 ## Versioning and compatibility
 
 Keep the API under `/api/v1`. Add optional response fields compatibly; use a new version for breaking changes. Publish an OpenAPI specification and generate clients from it.
+
+
+## Implemented catalog endpoints
+
+- `GET /api/v1/catalog?type=MOVIE&category=drama&limit=24`
+- `GET /api/v1/catalog/:slug`
+- `GET /api/v1/rails?platform=web`
+- `GET /api/v1/search?q=keyword&limit=20`
+- `GET /api/v1/history?userId=...&profileId=...`
+- `POST /api/v1/history`
+- `GET /api/v1/my-list?profileId=...`
+- `POST /api/v1/my-list`
+- `DELETE /api/v1/my-list/:contentId?profileId=...`
+
+The catalog routes only return published content. The current history and My List routes are foundation endpoints and are **not safe for public production exposure** until JWT authentication and profile/user ownership authorization are enforced. Never treat client-supplied user IDs as trusted identity.
+
+## Required production integrations
+
+The API does not include a working SMS vendor, payment provider, DRM license server, media storage/CDN, or licensed streaming-provider credentials. Playback must be implemented only through owned media or provider-authorized APIs. Never scrape Toffee or attempt to bypass its private APIs, DRM, or access controls.
