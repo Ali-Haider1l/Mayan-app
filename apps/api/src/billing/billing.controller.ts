@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, Post, Req, UseGuards } from '@nestjs/co
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { AuthenticatedRequest, JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BillingService } from './billing.service';
+import { RedisRateLimitGuard } from '../common/redis-rate-limit.guard';
 class CheckoutDto { @IsUUID() planId!: string; @IsString() @MaxLength(128) idempotencyKey!: string; }
 class WebhookDto { @IsUUID() paymentId!: string; @IsIn(['SUCCEEDED', 'FAILED']) status!: 'SUCCEEDED' | 'FAILED'; @IsString() providerReference!: string; }
 @Controller('billing')
