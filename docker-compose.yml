@@ -32,6 +32,7 @@ services:
     environment:
       DATABASE_URL: postgresql://mayan:${POSTGRES_PASSWORD:-mayan_dev_password}@postgres:5432/mayan
       REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
     ports: ["3001:3001"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -55,14 +56,10 @@ services:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001/api/v1}
     ports: ["3000:3000"]
     depends_on: [api]
-volumes:
-  mayan-postgres-data:
-  mayan-redis-data:
   prometheus:
     image: prom/prometheus:v3.1.0
     restart: unless-stopped
-    volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    volumes: [./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
     ports: ["9090:9090"]
     depends_on: [api]
   grafana:
@@ -70,3 +67,6 @@ volumes:
     restart: unless-stopped
     ports: ["3002:3000"]
     depends_on: [prometheus]
+volumes:
+  mayan-postgres-data:
+  mayan-redis-data:
