@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { ContentStatus, SubscriptionStatus } from '@prisma/client';
+import { AssetKind, ContentStatus, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 @Injectable()
 export class PlaybackService {
@@ -19,9 +19,11 @@ export class PlaybackService {
     const edgeUrl = process.env.PLAYBACK_EDGE_URL;
     const secret = process.env.PLAYBACK_TOKEN_SECRET;
     if (!edgeUrl || !secret) throw new ServiceUnavailableException('Secure playback edge is not configured');
+    const manifest = await this.prisma.mediaAsset.findFirst({ where: { contentId: input.contentId, kind: AssetKind.HLS_MANIFEST }, orderBy: { createdAt: 'desc' } });
+    if (!manifest) throw new ServiceUnavailableException('This title has not completed HLS packaging');
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const token = await this.jwt.signAsync({ sub: userId, deviceId, contentId: input.contentId, scope: 'playback' }, { secret, expiresIn: '5m' });
-    const manifestUrl = `${edgeUrl.replace(/\\/$/, '')}/${input.contentId}/master.m3u8?token=${encodeURIComponent(token)}`;
+    const manifestUrl = `${edgeUrl.replace(/\\/$/, '')}/${manifest.storageKey}?token=${encodeURIComponent(token)}`;
     const session = await this.prisma.playbackSession.create({ data: { userId, profileId: input.profileId, contentId: input.contentId, deviceId, providerKey: 'first-party-edge', manifestUrl, expiresAt } });
     return { sessionId: session.id, manifestUrl, format: 'HLS', expiresAt, drm: { enabled: false, reason: 'DRM provider is not configured' } };
   }
