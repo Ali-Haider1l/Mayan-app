@@ -37,18 +37,18 @@ export class BillingService {
     const payment = await this.prisma.payment.create({ data: { userId, planId, amountMinor: plan.priceMinor, currency: plan.currency, provider, idempotencyKey } });
     return { paymentId: payment.id, status: payment.status, provider, message: 'Connect the provider-specific checkout adapter to create a hosted checkout session.' };
   }
-  async webhook(input: { paymentId: string; status: 'SUCCEEDED' | 'FAILED'; providerReference: string }, signature: string) {
+  async webhook(input: { paymentId: string; status: 'SUCCEEDED' | 'FAILED'; providerReference: string }, signature: string, rawBody?: Buffer) {
     const secret = process.env.PAYMENT_WEBHOOK_SECRET;
     if (!secret) throw new ServiceUnavailableException('Payment webhook secret is not configured');
-    const raw = JSON.stringify(input);
-    const expected = createHmac('sha256', secret).update(raw).digest('hex');
+    if (!rawBody) throw new ServiceUnavailableException('Raw webhook body is unavailable; signature verification cannot proceed');
+    const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
     const a = Buffer.from(expected); const b = Buffer.from(signature ?? '');
     if (a.length !== b.length || !timingSafeEqual(a, b)) throw new UnauthorizedException('Invalid webhook signature');
-    const payment = await this.prisma.payment.findUnique({ where: { id: input.paymentId } });
-    if (!payment) throw new NotFoundException('Payment not found');
-    if (payment.status !== PaymentStatus.PENDING) return { accepted: true, duplicate: true };
-    await this.prisma.$transaction(async tx => {
-      await tx.payment.update({ where: { id: payment.id }, data: { status: input.status, providerReference: input.providerReference } });
+    const result = await this.prisma.$transaction(async tx => {
+      const payment = await tx.payment.findUnique({ where: { id: input.paymentId } });
+      if (!payment) throw new NotFoundException('Payment not found');
+      const claimed = await tx.payment.updateMany({ where: { id: payment.id, status: PaymentStatus.PENDING }, data: { status: input.status, providerReference: input.providerReference } });
+      if (claimed.count !== 1) return { accepted: true, duplicate: true };
       if (input.status === 'SUCCEEDED' && payment.planId) {
         const plan = await tx.subscriptionPlan.findUnique({ where: { id: payment.planId } });
         if (!plan) throw new NotFoundException('Plan not found');
@@ -57,7 +57,8 @@ export class BillingService {
         if (plan.interval === 'year') periodEnd.setFullYear(periodEnd.getFullYear() + 1); else periodEnd.setMonth(periodEnd.getMonth() + 1);
         await tx.subscription.create({ data: { userId: payment.userId, planId: plan.id, status: SubscriptionStatus.ACTIVE, provider: payment.provider, providerReference: input.providerReference, currentPeriodStart: now, currentPeriodEnd: periodEnd } });
       }
+      return { accepted: true, duplicate: false };
     });
-    return { accepted: true, duplicate: false };
+    return result;
   }
 }
