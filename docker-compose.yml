@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: mayan
       POSTGRES_USER: mayan
-      POSTGRES_PASSWORD: mayan_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mayan_dev_password}
     ports:
       - "5432:5432"
     volumes:
@@ -30,6 +30,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://redis:6379
+      MEDIA_BUCKET: ${MEDIA_BUCKET}
+      AWS_REGION: ${AWS_REGION}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      S3_ENDPOINT: ${S3_ENDPOINT}
 
 volumes:
   mayan-postgres-data:
