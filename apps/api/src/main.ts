@@ -5,7 +5,7 @@ import { AppModule } from './app.module';
 import { MetricsService } from './metrics/metrics.service';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   app.setGlobalPrefix('api/v1');
   app.enableCors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:3000').split(',').map(value => value.trim()), credentials: true });
   const metrics = app.get(MetricsService);
