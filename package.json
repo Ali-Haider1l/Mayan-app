@@ -9,9 +9,11 @@
     "test:api": "pnpm --filter @mayan/api test",
     "lint": "pnpm -r lint",
     "dev:worker": "pnpm --filter @mayan/worker start",
-    "worker": "pnpm --filter @mayan/worker start"
+    "worker": "pnpm --filter @mayan/worker start",
+    "dev:web": "pnpm --filter @mayan/web dev",
+    "build:web": "pnpm --filter @mayan/web build"
   },
   "engines": {
     "node": ">=20.0.0"
   }
-}\n
+}
