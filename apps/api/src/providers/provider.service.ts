@@ -16,7 +16,7 @@ export class ProviderService {
     const provider = await this.prisma.contentProvider.findFirst({ where: { id: input.providerId, isActive: true } });
     if (!provider) throw new ServiceUnavailableException('Licensed provider is not active');
     if (provider.adapterType !== 'HTTP_JSON') throw new ServiceUnavailableException('No adapter registered for this provider type');
-    const config = (provider.config ?? {}) as ProviderConfig;
+    const config = (provider.config ?? {}) as unknown as ProviderConfig;
     if (!config.baseUrl || !config.apiKeyEnv || !Array.isArray(config.allowedHosts)) throw new ServiceUnavailableException('Provider adapter configuration is incomplete');
     let base: URL;
     try { base = new URL(config.baseUrl); } catch { throw new ServiceUnavailableException('Provider base URL is invalid'); }
@@ -29,7 +29,7 @@ export class ProviderService {
     } catch { throw new ServiceUnavailableException('Licensed provider is unreachable'); }
     if (!response.ok) throw new ServiceUnavailableException('Licensed provider refused playback');
     const data = await response.json() as { manifestUrl?: unknown; format?: unknown; expiresAt?: unknown; drm?: { system?: unknown; licenseUrl?: unknown; requestToken?: unknown } };
-    if (typeof data.manifestUrl !== 'string' || typeof data.format !== 'string' || typeof data.expiresAt !== 'string') throw new ServiceUnavailableException('Provider playback response is invalid');
+    if (typeof data.manifestUrl !== 'string' || (data.format !== 'HLS' && data.format !== 'DASH') || typeof data.expiresAt !== 'string') throw new ServiceUnavailableException('Provider playback response is invalid');
     let manifest: URL;
     try { manifest = new URL(data.manifestUrl); } catch { throw new ServiceUnavailableException('Provider manifest URL is invalid'); }
     if (manifest.protocol !== 'https:' || !config.allowedHosts.includes(manifest.hostname)) throw new ServiceUnavailableException('Provider manifest host is not allowlisted');
