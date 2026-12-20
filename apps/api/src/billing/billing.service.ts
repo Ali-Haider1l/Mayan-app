@@ -6,6 +6,24 @@ import { PrismaService } from '../database/prisma.service';
 export class BillingService {
   constructor(private readonly prisma: PrismaService) {}
   listPlans() { return this.prisma.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { priceMinor: 'asc' } }); }
+  listAllPlans() { return this.prisma.subscriptionPlan.findMany({ orderBy: { createdAt: 'desc' } }); }
+  createPlan(input: { code: string; name: string; description?: string; priceMinor: number; currency: string; interval: string }) {
+    return this.prisma.subscriptionPlan.create({ data: input });
+  }
+  updatePlan(id: string, input: { code?: string; name?: string; description?: string; priceMinor?: number; currency?: string; interval?: string; isActive?: boolean }) {
+    return this.prisma.subscriptionPlan.update({ where: { id }, data: input });
+  }
+  mySubscription(userId: string) {
+    return this.prisma.subscription.findFirst({ where: { userId, status: SubscriptionStatus.ACTIVE, currentPeriodEnd: { gt: new Date() } }, include: { plan: true }, orderBy: { currentPeriodEnd: 'desc' } });
+  }
+  grantEntitlement(input: { userId: string; contentId?: string; feature: string; expiresAt?: Date; source: string }) {
+    return this.prisma.entitlement.create({ data: input });
+  }
+  async revokeEntitlement(id: string) {
+    const result = await this.prisma.entitlement.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (!result.count) throw new NotFoundException('Active entitlement not found');
+    return { success: true };
+  }
   async checkout(userId: string, planId: string, idempotencyKey: string) {
     const plan = await this.prisma.subscriptionPlan.findFirst({ where: { id: planId, isActive: true } });
     if (!plan) throw new NotFoundException('Subscription plan not found');
